@@ -72,10 +72,31 @@ $function$;
 
 REVOKE ALL ON FUNCTION "public"."rls_auto_enable"() FROM PUBLIC, "anon", "authenticated", "service_role";
 
-CREATE EVENT TRIGGER "ensure_rls"
-  ON ddl_command_end
-  WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
-  EXECUTE FUNCTION "public"."rls_auto_enable"();
+-- Hosted projects may already have this automatic RLS trigger installed.
+-- Preserve a matching trigger instead of dropping a potentially platform-owned object.
+DO $migration$
+DECLARE
+  existing_trigger record;
+  expected_tags text[] := ARRAY['CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO'];
+BEGIN
+  SELECT * INTO existing_trigger
+  FROM pg_catalog.pg_event_trigger
+  WHERE evtname = 'ensure_rls';
+
+  IF NOT FOUND THEN
+    CREATE EVENT TRIGGER "ensure_rls"
+      ON ddl_command_end
+      WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+      EXECUTE FUNCTION "public"."rls_auto_enable"();
+  ELSIF existing_trigger.evtevent IS DISTINCT FROM 'ddl_command_end'
+    OR existing_trigger.evtfoid IS DISTINCT FROM 'public.rls_auto_enable()'::regprocedure::oid
+    OR existing_trigger.evttags IS NULL
+    OR NOT (existing_trigger.evttags @> expected_tags AND existing_trigger.evttags <@ expected_tags)
+    OR existing_trigger.evtenabled NOT IN ('O', 'A') THEN
+    RAISE EXCEPTION 'Existing ensure_rls event trigger differs from the expected definition; inspect it before continuing';
+  END IF;
+END;
+$migration$;
 
 REVOKE ALL ON FUNCTION "public"."rls_auto_enable"() FROM "postgres";
 
