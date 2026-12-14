@@ -1,5 +1,5 @@
 import { Alert, Center } from '@mantine/core';
-import { IconExclamationCircle } from '@tabler/icons-react';
+import { IconAlertTriangle } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 
 export function DataUnavailableAlert() {
@@ -9,9 +9,9 @@ export function DataUnavailableAlert() {
     <Center>
       <Alert
         variant="outline"
-        color="red"
+        color="yellow"
         title={t('title')}
-        icon={<IconExclamationCircle stroke={1.5} />}>
+        icon={<IconAlertTriangle stroke={1.5} />}>
         {t('message')}
       </Alert>
     </Center>

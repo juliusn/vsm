@@ -11,7 +11,9 @@ import UserTable from './UserTable';
 
 export default async function AdminPage() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error) throw error;
+
   const admin = data?.claims.app_metadata?.admin;
 
   if (!admin) return <RestrictedContentAlert />;
@@ -28,20 +30,23 @@ export default async function AdminPage() {
       .from('counterparties')
       .select(counterpartiesSelector)
       .eq('business_id', '2948855-6')
-      .single(),
+      .maybeSingle(),
     supabase
       .from('counterparties')
       .select(counterpartiesSelector)
       .eq('business_id', '3190107-1')
-      .single(),
+      .maybeSingle(),
   ]);
 
-  if (
+  const queryError =
     profilesResponse.error ||
     counterpartiesResponse.error ||
     senderResponse.error ||
-    receiverResponse.error
-  )
+    receiverResponse.error;
+
+  if (queryError) throw queryError;
+
+  if (!senderResponse.data || !receiverResponse.data)
     return <DataUnavailableAlert />;
 
   const sender = normalizeRow(senderResponse.data);

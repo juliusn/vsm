@@ -355,8 +355,12 @@
     "enabled": "Enabled"
   },
   "DataUnavailableAlert": {
+    "title": "No data available",
+    "message": "There is currently no data available for this content."
+  },
+  "DataUnavailableError": {
     "title": "Error",
-    "message": "Could not load data for this content from the server."
+    "message": "An error occurred while loading data. Please try again later."
   },
   "BerthCodePage": { "title": "Berth services" },
   "ServicesTable": {

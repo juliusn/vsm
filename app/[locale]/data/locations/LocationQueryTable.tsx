@@ -1,6 +1,7 @@
 'use client';
 
 import { ProgressBarLink } from '@/app/components/ProgressBar';
+import { DataUnavailableError } from '@/app/components/DataUnavailableError';
 import { usePostgresErrorNotification } from '@/app/hooks/notifications';
 import { usePathname } from '@/i18n/routing';
 import { createClient } from '@/lib/supabase/client';
@@ -11,7 +12,7 @@ import { showNotification } from '@mantine/notifications';
 import { IconSearch, IconX } from '@tabler/icons-react';
 import { DataTable } from 'mantine-datatable';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 const PAGE_SIZE = 15;
 
 export function LocationQueryTable() {
@@ -27,31 +28,27 @@ export function LocationQueryTable() {
   const [dblocationNameQuery] = useDebouncedValue(locationNameQuery, 200);
   const [dbcountryQuery] = useDebouncedValue(countryQuery, 200);
   const [dbEnabledQuery] = useDebouncedValue(enabledQuery, 200);
-  const queriesRef = useRef({
-    locode: '',
-    locationName: '',
-    country: '',
-    dbEnabledQuery: 'all',
-  });
   const [records, setRecords] = useState<Tables<'locations'>[]>([]);
-  const [totalRecords, setTotalRecords] = useState<number | undefined>();
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [fetchError, setFetchError] = useState(false);
+  const [fetching, setFetching] = useState(true);
   const pathname = usePathname();
 
   useEffect(() => {
-    queriesRef.current = {
-      locode: dbLocodeQuery,
-      locationName: dblocationNameQuery,
-      country: dbcountryQuery,
-      dbEnabledQuery: dbEnabledQuery,
-    };
+    let active = true;
+    setFetchError(false);
+    setFetching(true);
 
-    const queryCount = async () => {
+    const queryRecords = async () => {
+      const from = (page - 1) * PAGE_SIZE;
       let query = supabase
         .from('locations')
-        .select('*', { count: 'exact', head: true })
+        .select('*', { count: 'exact' })
+        .order('locode')
         .ilike('locode', `%${dbLocodeQuery}%`)
         .ilike('location_name', `%${dblocationNameQuery}%`)
-        .ilike('country', `%${dbcountryQuery}%`);
+        .ilike('country', `%${dbcountryQuery}%`)
+        .range(from, from + PAGE_SIZE - 1);
 
       if (dbEnabledQuery === 'enabled') {
         query = query.eq('enabled', true);
@@ -59,70 +56,52 @@ export function LocationQueryTable() {
         query = query.eq('enabled', false);
       }
 
-      const { count, error, status } = await query;
+      const { data, count, error } = await query;
+      if (!active) return;
 
       if (error) {
-        showNotification(getErrorNotification(status));
-        setTotalRecords(0);
-        setRecords([]);
+        // Filtering or deleted rows can make the current page out of range.
+        if (error.code === 'PGRST103' && page > 1) {
+          setPage(1);
+          return;
+        }
+        setFetchError(true);
         return;
       }
-      setTotalRecords(count ?? 0);
-    };
-    queryCount();
-  }, [
-    supabase,
-    dbLocodeQuery,
-    dblocationNameQuery,
-    dbcountryQuery,
-    dbEnabledQuery,
-    getErrorNotification,
-  ]);
 
-  useEffect(() => {
-    if (!totalRecords) {
-      setRecords([]);
-      return;
-    }
+      const total = count ?? 0;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      setTotalRecords(total);
 
-    const totalPages = totalRecords ? Math.ceil(totalRecords / PAGE_SIZE) : 0;
-    const lastFrom = (totalPages - 1) * PAGE_SIZE;
-    const from = (page - 1) * PAGE_SIZE;
-    const to = from + PAGE_SIZE - 1;
-
-    if (from > lastFrom) {
-      setPage(totalPages);
-      return;
-    }
-
-    const dataQuery = async () => {
-      let query = supabase
-        .from('locations')
-        .select('*')
-        .order('locode')
-        .ilike('locode', `%${queriesRef.current.locode}%`)
-        .ilike('location_name', `%${queriesRef.current.locationName}%`)
-        .ilike('country', `%${queriesRef.current.country}%`)
-        .range(from, to);
-
-      if (queriesRef.current.dbEnabledQuery === 'enabled') {
-        query = query.eq('enabled', true);
-      } else if (queriesRef.current.dbEnabledQuery === 'disabled') {
-        query = query.eq('enabled', false);
-      }
-
-      const { data, error, status } = await query;
-
-      if (error) {
-        showNotification(getErrorNotification(status));
+      if (page > totalPages) {
+        setPage(totalPages);
         return;
       }
 
       setRecords(data);
     };
 
-    dataQuery();
-  }, [totalRecords, page, supabase, getErrorNotification]);
+    queryRecords()
+      .catch(() => {
+        if (active) setFetchError(true);
+      })
+      .finally(() => {
+        if (active) setFetching(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    page,
+    supabase,
+    dbLocodeQuery,
+    dblocationNameQuery,
+    dbcountryQuery,
+    dbEnabledQuery,
+  ]);
+
+  if (fetchError) return <DataUnavailableError />;
 
   return (
     <DataTable
@@ -131,6 +110,7 @@ export function LocationQueryTable() {
       minHeight={records.length ? 0 : 180}
       noRecordsText={t('noResults')}
       records={records}
+      fetching={fetching}
       totalRecords={totalRecords}
       recordsPerPage={PAGE_SIZE}
       idAccessor="locode"

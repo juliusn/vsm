@@ -15,10 +15,12 @@ import { CommonService } from '@/lib/types/query-types';
 export default async function CommonServicesPage() {
   const t = await getTranslations('CommonServicesPage');
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('common_services')
     .select(commonServicesSelector)
     .order('sort_order');
+
+  if (error) throw error;
 
   return data ? (
     <CommonServiceProvider

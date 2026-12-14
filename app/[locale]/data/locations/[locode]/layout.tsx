@@ -17,10 +17,12 @@ export default async function LocodeLayout(props: {
   const t = await getTranslations('LocodeLayout');
   const supabase = await createClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('berth_services')
     .select(berthServicesSelector)
     .eq('locode', locode);
+
+  if (error) throw error;
 
   return data ? (
     <BerthServiceProvider initialValues={normalizeTranslations(data)}>

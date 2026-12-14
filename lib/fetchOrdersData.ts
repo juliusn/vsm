@@ -34,7 +34,8 @@ type Result = {
 export const fetchOrdersData = async (): Promise<Result | undefined> => {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
-  if (error) return;
+  if (error) throw error;
+  if (!data.user) return;
 
   const [
     vesselsResponse,
@@ -101,8 +102,26 @@ export const fetchOrdersData = async (): Promise<Result | undefined> => {
       .order('last_name'),
   ]);
 
+  if (!vesselsResponse.ok) {
+    throw new Error(`Failed to fetch vessels: ${vesselsResponse.status}`);
+  }
+
+  const queryError =
+    locationsResponse.error ||
+    portAreasResponse.error ||
+    berthsResponse.error ||
+    berthingsResponse.error ||
+    portEventsResponse.error ||
+    berthServicesResponse.error ||
+    commonServicesResponse.error ||
+    ordersResponse.error ||
+    orderPermissionsResponse.error ||
+    counterpartiesResponse.error ||
+    profilesResponse.error;
+
+  if (queryError) throw queryError;
+
   const success =
-    vesselsResponse.ok &&
     locationsResponse.data &&
     portAreasResponse.data &&
     berthsResponse.data &&

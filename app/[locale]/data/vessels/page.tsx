@@ -1,6 +1,6 @@
+import { DataUnavailableAlert } from '@/app/components/DataUnavailableAlert';
 import { Vessel } from '@/lib/types/vessel';
-import { Alert, Title } from '@mantine/core';
-import { IconExclamationCircle } from '@tabler/icons-react';
+import { Title } from '@mantine/core';
 import { getTranslations } from 'next-intl/server';
 import VesselsList from './VesselsList';
 
@@ -10,18 +10,12 @@ export default async function VesselsPage() {
     'https://meri.digitraffic.fi/api/ais/v1/vessels'
   );
   if (!response.ok) {
-    const { status, statusText } = response;
-    return (
-      <Alert
-        variant="outline"
-        color="red"
-        title={t('dataAlertTitle')}
-        icon={<IconExclamationCircle stroke={1.5} />}>
-        {t.rich('dataAlertMessage', { status, statusText })}
-      </Alert>
-    );
+    throw new Error(`Failed to fetch vessels: ${response.status}`);
   }
   const data: Vessel[] = await response.json();
+
+  if (!data.length) return <DataUnavailableAlert />;
+
   return (
     <>
       <Title size="h4" mt="md">

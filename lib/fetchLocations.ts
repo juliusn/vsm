@@ -19,6 +19,11 @@ export const fetchLocations = async (): Promise<LocationState | undefined> => {
       supabase.from('berths').select().eq('enabled', true).order('berth_name'),
     ]);
 
+  const error =
+    locationsResponse.error || portAreasResponse.error || berthsResponse.error;
+
+  if (error) throw error;
+
   const success =
     locationsResponse.data && portAreasResponse.data && berthsResponse.data;
 

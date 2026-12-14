@@ -355,8 +355,12 @@
     "enabled": "Tuettu"
   },
   "DataUnavailableAlert": {
+    "title": "Ei tietoja saatavilla",
+    "message": "Tähän sisältöön ei ole tällä hetkellä tietoja saatavilla."
+  },
+  "DataUnavailableError": {
     "title": "Virhe",
-    "message": "Sisällön tietojen lataaminen palvelimelta epäonnistui."
+    "message": "Tietojen lataamisessa tapahtui virhe. Yritä myöhemmin uudelleen."
   },
   "BerthCodePage": { "title": "Laituripalvelut" },
   "ServicesTable": {

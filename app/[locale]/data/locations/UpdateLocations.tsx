@@ -1,6 +1,6 @@
 'use client';
 
-import { usePostgresErrorNotification } from '@/app/hooks/notifications';
+import { DataUnavailableError } from '@/app/components/DataUnavailableError';
 import { useRouter } from '@/i18n/routing';
 import { dateTimeFormatOptions } from '@/lib/formatOptions';
 import { createClient } from '@/lib/supabase/client';
@@ -44,7 +44,7 @@ export function UpdateLocations() {
   const [loading, setLoading] = useState<boolean>(false);
   const [apiData, setApiData] = useState<LocationApiResponse>();
   const [apiUpdateTimes, setApiUpdateTimes] = useState<string[]>([]);
-  const getErrorNotification = usePostgresErrorNotification();
+  const [fetchError, setFetchError] = useState(false);
   const formatter = useFormatter();
   const [opened, { open, close }] = useDisclosure(false);
   const t = useTranslations('UpdateLocations');
@@ -96,87 +96,92 @@ export function UpdateLocations() {
     event.preventDefault();
 
     setLoading(true);
+    setFetchError(false);
 
-    const apiResponse = await fetch(
-      'https://meri.digitraffic.fi/api/port-call/v1/ports'
-    );
+    try {
+      const apiResponse = await fetch(
+        'https://meri.digitraffic.fi/api/port-call/v1/ports'
+      );
 
-    if (!apiResponse.ok) {
-      showNotification(getErrorNotification(apiResponse.status));
-      setLoading(false);
-      return;
-    }
+      if (!apiResponse.ok) {
+        throw new Error(`Failed to fetch locations: ${apiResponse.status}`);
+      }
 
-    const locationData: LocationApiResponse = await apiResponse.json();
+      const locationData: LocationApiResponse = await apiResponse.json();
 
-    setApiData(locationData);
+      setApiData(locationData);
 
-    const apiUpdateTimes = [
-      locationData.dataUpdatedTime,
-      locationData.ssnLocations.dataUpdatedTime,
-      locationData.portAreas.dataUpdatedTime,
-      locationData.berths.dataUpdatedTime,
-    ];
+      const apiUpdateTimes = [
+        locationData.dataUpdatedTime,
+        locationData.ssnLocations.dataUpdatedTime,
+        locationData.portAreas.dataUpdatedTime,
+        locationData.berths.dataUpdatedTime,
+      ];
 
-    setApiUpdateTimes(apiUpdateTimes);
+      setApiUpdateTimes(apiUpdateTimes);
 
-    const responses = await Promise.all(
-      datasets.map((dataset) =>
-        supabase
-          .from('metadata')
-          .select('*')
-          .eq('dataset_name', dataset)
-          .maybeSingle()
-      )
-    );
+      const responses = await Promise.all(
+        datasets.map((dataset) =>
+          supabase
+            .from('metadata')
+            .select('*')
+            .eq('dataset_name', dataset)
+            .maybeSingle()
+        )
+      );
 
-    setLoading(false);
+      const queryError = responses.find((response) => response.error)?.error;
+      if (queryError) throw queryError;
 
-    const comparisonResults = responses.map(
-      (response, i): DateComparisonResult => ({
-        datesMatch: response.data
-          ? new Date(apiUpdateTimes[i]).getTime() ===
-            new Date(response.data.data_updated_time).getTime()
-          : null,
-      })
-    );
+      const comparisonResults = responses.map(
+        (response, i): DateComparisonResult => ({
+          datesMatch: response.data
+            ? new Date(apiUpdateTimes[i]).getTime() ===
+              new Date(response.data.data_updated_time).getTime()
+            : null,
+        })
+      );
 
-    setRows(
-      responses.map(
-        ({ data, error }, i): DatasetRow => ({
-          datasetName: datasets[i],
-          apiUpdatedTime: formatter.dateTime(
-            new Date(apiUpdateTimes[i]),
-            dateTimeFormatOptions
-          ),
-          dbUpdatedTime:
-            data &&
-            formatter.dateTime(
-              new Date(data.data_updated_time),
+      setRows(
+        responses.map(
+          ({ data }, i): DatasetRow => ({
+            datasetName: datasets[i],
+            apiUpdatedTime: formatter.dateTime(
+              new Date(apiUpdateTimes[i]),
               dateTimeFormatOptions
             ),
-          comparisonResult: data ? (
-            comparisonResults[i].datesMatch ? (
-              <Group color="green">
-                <IconCheck stroke={1.5} color="green" />
-                {t('datesMatch')}
-              </Group>
+            dbUpdatedTime:
+              data &&
+              formatter.dateTime(
+                new Date(data.data_updated_time),
+                dateTimeFormatOptions
+              ),
+            comparisonResult: data ? (
+              comparisonResults[i].datesMatch ? (
+                <Group color="green">
+                  <IconCheck stroke={1.5} color="green" />
+                  {t('datesMatch')}
+                </Group>
+              ) : (
+                <Group>
+                  <IconAlertTriangle stroke={1.5} color="red" />
+                  {t('datesMismatch')}
+                </Group>
+              )
             ) : (
-              <Group>
-                <IconAlertTriangle stroke={1.5} color="red" />
-                {t('datesMismatch')}
-              </Group>
-            )
-          ) : error ? (
-            t('error')
-          ) : (
-            t('notFound')
-          ),
-        })
-      )
-    );
+              t('notFound')
+            ),
+          })
+        )
+      );
 
-    open();
+      open();
+    } catch {
+      setFetchError(true);
+      open();
+    } finally {
+      setLoading(false);
+    }
   };
 
   const updateAll = async () => {
@@ -366,24 +371,28 @@ export function UpdateLocations() {
         onClose={close}
         title={t('updateDatabase')}
         size="auto">
-        <Stack>
-          <Group>
-            <UpdateAllButton callback={updateAll} />
-            <DeleteAllButton callback={deleteAll} />
-          </Group>
-          <Table captionSide="top">
-            <Table.Caption>{t('results')}</Table.Caption>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('datasetName')}</Table.Th>
-                <Table.Th>{t('dateUpdatedApi')}</Table.Th>
-                <Table.Th>{t('dateUpdatedDb')}</Table.Th>
-                <Table.Th>{t('result')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>{tableRows}</Table.Tbody>
-          </Table>
-        </Stack>
+        {fetchError ? (
+          <DataUnavailableError />
+        ) : (
+          <Stack>
+            <Group>
+              <UpdateAllButton callback={updateAll} />
+              <DeleteAllButton callback={deleteAll} />
+            </Group>
+            <Table captionSide="top">
+              <Table.Caption>{t('results')}</Table.Caption>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('datasetName')}</Table.Th>
+                  <Table.Th>{t('dateUpdatedApi')}</Table.Th>
+                  <Table.Th>{t('dateUpdatedDb')}</Table.Th>
+                  <Table.Th>{t('result')}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>{tableRows}</Table.Tbody>
+            </Table>
+          </Stack>
+        )}
       </Modal>
     </>
   );

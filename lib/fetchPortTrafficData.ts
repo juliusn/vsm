@@ -46,8 +46,19 @@ export const fetchPortTrafficData = async (): Promise<
       .order('created_at', { ascending: false }),
   ]);
 
+  if (!vesselsResponse.ok) {
+    throw new Error(`Failed to fetch vessels: ${vesselsResponse.status}`);
+  }
+
+  const error =
+    locationsResponse.error ||
+    portAreasResponse.error ||
+    berthsResponse.error ||
+    berthingsResponse.error;
+
+  if (error) throw error;
+
   const success =
-    vesselsResponse.ok &&
     locationsResponse.data &&
     portAreasResponse.data &&
     berthsResponse.data &&

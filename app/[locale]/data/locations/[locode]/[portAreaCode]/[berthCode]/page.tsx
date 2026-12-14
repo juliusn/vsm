@@ -18,12 +18,14 @@ export default async function BerthCodePage(props: {
   const { locode, portAreaCode, berthCode } = params;
   const t = await getTranslations('BerthCodePage');
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('berth_services')
     .select(berthServicesSelector)
     .eq('locode', locode)
     .eq('port_area_code', portAreaCode)
     .eq('berth_code', berthCode);
+
+  if (error) throw error;
 
   return data ? (
     <BerthServiceProvider

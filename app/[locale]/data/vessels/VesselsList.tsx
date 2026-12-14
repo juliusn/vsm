@@ -1,5 +1,6 @@
 'use client';
 
+import { DataUnavailableAlert } from '@/app/components/DataUnavailableAlert';
 import { Vessel } from '@/lib/types/vessel';
 import { Checkbox, Group, NumberInput, TextInput } from '@mantine/core';
 import { useListState } from '@mantine/hooks';
@@ -37,28 +38,32 @@ export default function VesselsList({ vessels }: { vessels: Vessel[] }) {
           onChange={(event) => setNameSearch(event.currentTarget.value)}
         />
       </Group>
-      <Virtuoso
-        style={{ height: '100%' }}
-        data={filteredValues}
-        totalCount={initialValues.length}
-        itemContent={(index, { checked, vessel, originalIndex }) => {
-          return (
-            <Checkbox
-              mt="xs"
-              key={index}
-              checked={checked}
-              label={`${vessel.mmsi} ${vessel.name}`}
-              onChange={(event) =>
-                handlers.setItemProp(
-                  originalIndex,
-                  'checked',
-                  event.currentTarget.checked
-                )
-              }
-            />
-          );
-        }}
-      />
+      {filteredValues.length ? (
+        <Virtuoso
+          style={{ height: '100%' }}
+          data={filteredValues}
+          totalCount={initialValues.length}
+          itemContent={(index, { checked, vessel, originalIndex }) => {
+            return (
+              <Checkbox
+                mt="xs"
+                key={index}
+                checked={checked}
+                label={`${vessel.mmsi} ${vessel.name}`}
+                onChange={(event) =>
+                  handlers.setItemProp(
+                    originalIndex,
+                    'checked',
+                    event.currentTarget.checked
+                  )
+                }
+              />
+            );
+          }}
+        />
+      ) : (
+        <DataUnavailableAlert />
+      )}
     </>
   );
 }

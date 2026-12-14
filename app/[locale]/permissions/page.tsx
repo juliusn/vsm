@@ -9,9 +9,11 @@ export default async function PermissionsPage() {
   const t = await getTranslations('PermissionsPage');
   const supabase = await createClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('order_permissions')
     .select(orderPermissionsSelector);
+
+  if (error) throw error;
 
   return (
     <Stack>
