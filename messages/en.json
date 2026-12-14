@@ -79,7 +79,9 @@
     "invalidEmail": "Invalid email",
     "submit": "Send Link",
     "emailSent": "Email sent",
-    "checkYourEmail": "Check your email to reset your password."
+    "checkYourEmail": "Check your email to reset your password.",
+    "invalidLinkTitle": "Password reset unsuccessful",
+    "invalidLinkMessage": "The password reset link is invalid or has expired. Request a new link below."
   },
   "UpdatePasswordPage": {
     "title": "Update Password"

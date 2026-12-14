@@ -154,6 +154,10 @@ sender_name = "env(SMTP_SENDER_NAME)"
 subject = "Confirm your email"
 content_path = "./supabase/templates/confirmation.html"
 
+[auth.email.template.recovery]
+subject = "Reset your password"
+content_path = "./supabase/templates/recovery.html"
+
 # Increase rate limits FOR TESTING ONLY:
 [auth.rate_limit]
 sign_in_sign_ups = 30
@@ -277,7 +281,10 @@ project_id = "olvhrfdisktsblhknnmc"
 
 [remotes.production.auth]
 site_url = "https://vsm-beta-nine.vercel.app"
-additional_redirect_urls = []
+additional_redirect_urls = [
+  "https://vsm-beta-nine.vercel.app/en/settings/update-password",
+  "https://vsm-beta-nine.vercel.app/fi/settings/update-password",
+]
 
 [remotes.production.auth.email]
 max_frequency = "60s"

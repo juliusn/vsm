@@ -79,7 +79,9 @@
     "invalidEmail": "Virheellinen sähköposti",
     "submit": "Lähetä linkki",
     "emailSent": "Sähköposti lähetetty",
-    "checkYourEmail": "Tarkista sähköpostisi resetoidaksesi salasanasi."
+    "checkYourEmail": "Tarkista sähköpostisi resetoidaksesi salasanasi.",
+    "invalidLinkTitle": "Salasanan palautus epäonnistui",
+    "invalidLinkMessage": "Salasanan palautuslinkki on virheellinen tai vanhentunut. Pyydä uusi linkki alla."
   },
   "UpdatePasswordPage": {
     "title": "Päivitä salasana"

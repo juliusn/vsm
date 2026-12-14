@@ -9,10 +9,17 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const token_hash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  const localeParam = searchParams.get('locale');
+  const recoveryLocale = routing.locales.find(
+    (locale) =>
+      searchParams.get('next') ===
+      new URL(`/${locale}/settings/update-password`, origin).href
+  );
+  const localeParam = searchParams.get('locale') ?? recoveryLocale;
   const locale = hasLocale(routing.locales, localeParam)
     ? localeParam
     : await getLocale();
+  const recoveryErrorUrl = new URL(`/${locale}/reset-password`, origin);
+  recoveryErrorUrl.searchParams.set('error', 'invalid-link');
 
   if (token_hash && type) {
     const supabase = await createClient();
@@ -24,6 +31,10 @@ export async function GET(request: NextRequest) {
 
     if (error) {
       if (error.status === 403) {
+        if (type === 'recovery') {
+          return NextResponse.redirect(recoveryErrorUrl);
+        }
+
         return NextResponse.redirect(new URL(`/${locale}/resend`, origin));
       }
 
@@ -37,7 +48,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    return NextResponse.redirect(new URL(`/${locale}/welcome`, origin));
+    const destination =
+      type === 'recovery' ? '/settings/update-password' : '/welcome';
+    return NextResponse.redirect(new URL(`/${locale}${destination}`, origin));
+  }
+
+  if (type === 'recovery') {
+    return NextResponse.redirect(recoveryErrorUrl);
   }
 
   return NextResponse.redirect(new URL(`/${locale}/error`, origin));
